@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Business Manager Tool</title>
+
+<!-- Google Analytics GA4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-XXXXXXXXXX'); // अपनी GA4 Measurement ID डालें
+
+  function trackEvent(name, params){
+    if(typeof gtag === "function"){
+      gtag('event', name, params);
+    }
+  }
+</script>
+
+<style>
+  body { margin:0; font-family: Arial, sans-serif; background:#f4f4f4; }
+  .container { max-width:900px; margin:20px auto; background:#fff; border-radius:10px; padding:20px; box-shadow:0 5px 15px rgba(0,0,0,0.1); }
+  header { text-align:center; margin-bottom:20px; }
+  header h1 { margin-bottom:5px; color:#333; }
+  header h2 { margin:0; font-weight:normal; color:#555; }
+  .flex { display:flex; flex-wrap:wrap; gap:10px; }
+  input, select { padding:10px; border-radius:5px; border:1px solid #ccc; flex:1; min-width:120px; }
+  button { padding:10px 15px; border:none; border-radius:5px; cursor:pointer; }
+  button.add { background:#4CAF50; color:#fff; }
+  button.export { background:#2196F3; color:#fff; }
+  .card { background:#f9f9f9; padding:15px; border-radius:5px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; box-shadow:0 2px 5px rgba(0,0,0,0.05); }
+  .completed { text-decoration:line-through; color:gray; }
+  .delete { background:#f44336; color:#fff; border:none; padding:5px 10px; border-radius:3px; cursor:pointer; }
+  h3 { margin-top:20px; color:#333; }
+  @media(max-width:600px){ .flex { flex-direction:column; } input, select, button { width:100%; } }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>✨ My Business Manager ✨</h1>
+    <h2>Manage Appointments & Inventory Easily</h2>
+  </header>
+
+  <!-- Appointment Section -->
+  <h3>Appointments</h3>
+  <div class="flex">
+    <input type="text" id="custName" placeholder="Customer Name">
+    <input type="text" id="service" placeholder="Service">
+    <input type="date" id="apptDate">
+    <input type="time" id="apptTime">
+    <button class="add" id="addAppt">Add Appointment</button>
+  </div>
+  <button class="export" id="exportAppt">Export Appointments</button>
+  <div id="apptList"></div>
+
+  <!-- Inventory Section -->
+  <h3>Inventory</h3>
+  <div class="flex">
+    <input type="text" id="itemName" placeholder="Item Name">
+    <input type="number" id="qty" placeholder="Quantity">
+    <input type="number" id="price" placeholder="Price per Unit">
+    <button class="add" id="addItem">Add Item</button>
+  </div>
+  <button class="export" id="exportInv">Export Inventory</button>
+  <div id="invList"></div>
+
+  <!-- Monetization Placeholder -->
+  <div style="margin-top:20px; text-align:center; color:gray;">Your Ad / Monetization Here</div>
+</div>
+
+<script>
+let appointments = JSON.parse(localStorage.getItem('appointments')||'[]');
+let inventory = JSON.parse(localStorage.getItem('inventory')||'[]');
+
+function saveData(){ 
+  localStorage.setItem('appointments', JSON.stringify(appointments)); 
+  localStorage.setItem('inventory', JSON.stringify(inventory)); 
+  renderAppointments();
+  renderInventory();
+}
+
+// Render Appointments
+function renderAppointments(){
+  const container = document.getElementById('apptList');
+  container.innerHTML='';
+  appointments.sort((a,b)=> new Date(a.date+' '+a.time)-new Date(b.date+' '+b.time));
+  appointments.forEach((a,i)=>{
+    const div=document.createElement('div');
+    div.className='card'+(a.completed?' completed':'');
+    div.innerHTML=`${a.date} ${a.time} - ${a.customer} (${a.service}) 
+      <button class="delete" onclick="deleteAppt(${i})">Delete</button>
+      <button class="add" onclick="toggleAppt(${i})">${a.completed?'Undo':'Done'}</button>`;
+    container.appendChild(div);
+  });
+}
+
+// Render Inventory
+function renderInventory(){
+  const container = document.getElementById('invList');
+  container.innerHTML='';
+  inventory.forEach((item,i)=>{
+    const div=document.createElement('div');
+    div.className='card';
+    div.innerHTML=`${item.name} - Qty: ${item.qty} - ₹${item.price} each - Total: ₹${item.qty*item.price} 
+      <button class="delete" onclick="deleteItem(${i})">Delete</button>`;
+    container.appendChild(div);
+  });
+}
+
+// Appointment Functions
+document.getElementById('addAppt').onclick = ()=>{
+  const customer = document.getElementById('custName').value.trim();
+  const service = document.getElementById('service').value.trim();
+  const date = document.getElementById('apptDate').value;
+  const time = document.getElementById('apptTime').value;
+  if(customer && service && date && time){
+    appointments.push({customer, service, date, time, completed:false});
+    document.getElementById('custName').value='';
+    document.getElementById('service').value='';
+    document.getElementById('apptDate').value='';
+    document.getElementById('apptTime').value='';
+    saveData();
+
+    // GA4 event track
+    trackEvent('add_appointment', {customer: customer, service: service, date: date});
+  }
+}
+
+function deleteAppt(i){ 
+  const appt = appointments[i];
+  appointments.splice(i,1); 
+  saveData(); 
+  trackEvent('delete_appointment', {customer: appt.customer, service: appt.service, date: appt.date});
+}
+
+function toggleAppt(i){ 
+  appointments[i].completed=!appointments[i].completed; 
+  saveData(); 
+  trackEvent('complete_appointment', {customer: appointments[i].customer, service: appointments[i].service, date: appointments[i].date});
+}
+
+document.getElementById('exportAppt').onclick = ()=>{
+  const dataStr="data:text/json;charset=utf-8,"+encodeURIComponent(JSON.stringify(appointments,null,2));
+  const a=document.createElement('a'); a.href=dataStr; a.download="appointments.json"; a.click();
+}
+
+// Inventory Functions
+document.getElementById('addItem').onclick = ()=>{
+  const name=document.getElementById('itemName').value.trim();
+  const qty=parseInt(document.getElementById('qty').value);
+  const price=parseFloat(document.getElementById('price').value);
+  if(name && qty>0 && price>0){
+    inventory.push({name,qty,price});
+    document.getElementById('itemName').value='';
+    document.getElementById('qty').value='';
+    document.getElementById('price').value='';
+    saveData();
+
+    trackEvent('inventory_add', {item: name, quantity: qty, price: price});
+  }
+}
+
+function deleteItem(i){ 
+  const item = inventory[i];
+  inventory.splice(i,1); 
+  saveData();
+  trackEvent('inventory_delete', {item: item.name, quantity: item.qty, price: item.price});
+}
+
+document.getElementById('exportInv').onclick = ()=>{
+  const dataStr="data:text/json;charset=utf-8,"+encodeURIComponent(JSON.stringify(inventory,null,2));
+  const a=document.createElement('a'); a.href=dataStr; a.download="inventory.json"; a.click();
+}
+
+// Initial render
+renderAppointments();
+renderInventory();
+</script>
+
+</body>
+</html>
